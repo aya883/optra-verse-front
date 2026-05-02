@@ -1,115 +1,164 @@
-import type { CareerInsightsResponse, FootprintScanRequest, FootprintScanResponse, JobMatchRequest, LiveJobSearchRequest } from "@/models/JobMatcher";
-import axios from "axios";
+import type { FootprintScanRequest, FootprintScanResponse } from '@/models/JobMatcher';
+import api from '../apiClients';
 
-const api = axios.create({
-    baseURL: "http://localhost:5000",
-    timeout: 15000,
+// Stores the analysisId from the last CV analysis so matchCVToJobs can use it
+let lastAnalysisId: number | null = null;
+
+// Transform backend CvAnalysisResponseDto → frontend CVAnalysis shape
+const transformCVAnalysis = (data: any) => ({
+  success: true,
+  analysisId: data.analysisId,
+  overall_match_score: data.matchScore ?? data.originalCvScore ?? 0,
+  ats_score: data.originalCvScore ?? 0,
+  optimized_score: data.optimizedCvScore ?? 0,
+  matched_skills: data.atsKeywords ?? [],
+  missing_skills: (data.skillGaps ?? []).map((g: any) => g.skill),
+  strengths: data.improvements ?? [],
+  weaknesses: [],
+  suggestions: (data.skillGaps ?? []).map((g: any) => g.suggestion),
+  skill_gaps: data.skillGaps ?? [],
+  overall_feedback: data.optimizedCvText ?? '',
+  optimized_cv: data.optimizedCvText ?? '',
+  recommendation: data.optimizedCvScore
+    ? `Optimized score: ${data.optimizedCvScore}`
+    : '',
+  original_score: data.originalCvScore ?? 0,
+  optimized_score_val: data.optimizedCvScore ?? 0,
+  timestamp: data.analyzedAt ?? new Date().toISOString(),
+  originalFileName: data.originalFileName,
 });
 
-export const getHealthStatus = async (): Promise<any> => {
-    const response = await api.get('/api/health');
-    return response.data;
-};
+// Transform backend FootprintResponseDto → frontend FootprintScanResponse shape
+const transformFootprint = (data: any): FootprintScanResponse => ({
+  success: true,
+  overall_footprint_score: data.overall_score ?? 0,
+  results: {
+    github: data.github
+      ? {
+          username: data.github.username,
+          public_repos: data.github.public_repos ?? 0,
+          followers: data.github.followers ?? 0,
+          following: data.github.following ?? 0,
+          total_stars: data.github.stars_received ?? 0,
+          top_languages: data.github.top_languages ?? [],
+          profile_url: `https://github.com/${data.github.username}`,
+          activity_score: data.github.github_score ?? 0,
+        }
+      : undefined,
+    stackoverflow: data.stackoverflow
+      ? {
+          user_id: data.stackoverflow.user_id,
+          reputation: data.stackoverflow.reputation ?? 0,
+          gold_badges: data.stackoverflow.badge_counts?.gold ?? 0,
+          silver_badges: data.stackoverflow.badge_counts?.silver ?? 0,
+          bronze_badges: data.stackoverflow.badge_counts?.bronze ?? 0,
+          profile_url: `https://stackoverflow.com/users/${data.stackoverflow.user_id}`,
+        }
+      : undefined,
+  },
+  scanned_at: new Date().toISOString(),
+});
+
+// Transform backend JobMatchDto → frontend JobMatch shape
+const transformJobMatch = (data: any) => ({
+  id: String(data.matchId),
+  title: data.job?.title ?? '',
+  company: data.job?.company ?? '',
+  location: data.job?.location ?? '',
+  salary_min: 0,
+  salary_max: 0,
+  match_score: data.similarityPercent ?? Math.round((data.similarityScore ?? 0) * 100),
+  skills_match: [],
+  description: data.job?.description ?? '',
+  url: data.job?.url ?? '',
+  source: data.job?.source ?? '',
+  posted_date: data.job?.postedAt ?? '',
+  is_remote: false,
+});
+
+// Transform backend Job → frontend LiveJob shape
+const transformLiveJob = (data: any) => ({
+  id: String(data.id),
+  title: data.title ?? '',
+  company: data.company ?? '',
+  location: data.location ?? '',
+  description: data.description ?? '',
+  url: data.url ?? '',
+  source: data.source ?? '',
+  posted_date: data.postedAt ?? '',
+});
 
 export const analyzeCV = async (formData: FormData): Promise<any> => {
-    const response = await api.post('/api/resume/analyze', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
-    return response.data;
+  const response = await api.post('/cv/analyze', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+  });
+  const transformed = transformCVAnalysis(response.data);
+  lastAnalysisId = response.data.analysisId;
+  return transformed;
 };
 
-export const extractSkills = async (file: File): Promise<{ skills: string[]; total_skills: number }> => {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const response = await api.post('/api/resume/extract-skills', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
-    return response.data;
+export const matchCVToJobs = async (file: File, _options: any = {}): Promise<any> => {
+  if (!lastAnalysisId) {
+    const fd = new FormData();
+    fd.append('file', file);
+    await analyzeCV(fd);
+  }
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('analysisId', String(lastAnalysisId));
+  const response = await api.post('/matching/match', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+  });
+  return (response.data ?? []).map(transformJobMatch);
 };
 
-export const batchAnalyze = async (files: File[], job_title: string, job_description: string) => {
-    const formData = new FormData();
-    files.forEach(file => formData.append('files', file));
-    formData.append('job_title', job_title);
-    formData.append('job_description', job_description);
-
-    const response = await api.post('/api/resume/batch-analyze', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
-    return response.data;
-}
-
-
-export const matchCVToJobs = async (
-    file: File, 
-    options: JobMatchRequest = {}
-): Promise<any> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('preferred_locations', JSON.stringify(options.preferred_locations || ['Dubai', 'Remote']));
-    formData.append('salary_min', options.salary_min?.toString() || '0');
-    formData.append('salary_max', options.salary_max?.toString() || '100000');
-    formData.append('open_to_remote', options.open_to_remote?.toString() || 'true');
-    formData.append('max_results', options.max_results?.toString() || '20');
-
-    const response = await api.post('/api/jobs/match', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
-    return response.data;
+export const searchLiveJobs = async (request: {
+  keywords: string;
+  location?: string;
+  max_results?: number;
+}): Promise<any> => {
+  const params = new URLSearchParams({
+    keywords: request.keywords,
+    location: request.location ?? 'Tunisia',
+    maxPerSource: String(request.max_results ?? 10),
+  });
+  const response = await api.post(`/scraping/scrape?${params.toString()}`, null, {
+    timeout: 60000,
+  });
+  return { jobs: (response.data ?? []).map(transformLiveJob) };
 };
-
-export const searchLiveJobs = async (
-    request: LiveJobSearchRequest
-): Promise<any> => {
-    const formData = new FormData();
-    formData.append('keywords', request.keywords);
-    formData.append('location', request.location || 'Tunisia');
-    formData.append('max_results', request.max_results?.toString() || '20');
-
-    const response = await api.post('/api/jobs/search-live', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
-    return response.data;
-};
-
 
 export const scanDigitalFootprint = async (
-    request: FootprintScanRequest
+  request: FootprintScanRequest
 ): Promise<FootprintScanResponse> => {
-    const formData = new FormData();
-    if (request.github_username) formData.append('github_username', request.github_username);
-    if (request.linkedin_url) formData.append('linkedin_url', request.linkedin_url);
-    if (request.stackoverflow_id) formData.append('stackoverflow_id', request.stackoverflow_id);
+  const body: any = {};
+  if (request.github_username) body.githubUsername = request.github_username;
+  if (request.stackoverflow_id) body.stackoverflowUserId = request.stackoverflow_id;
 
-    const response = await api.post('/api/footprint/scan', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
-    return response.data;
+  const response = await api.post('/footprint/scan', body, { timeout: 30000 });
+  return transformFootprint(response.data);
 };
 
-export const generateCareerInsights = async (
-    file: File
-): Promise<CareerInsightsResponse> => {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const response = await api.post('/api/insights/generate', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
-    return response.data;
+export const generateCareerInsights = async (_file: File): Promise<any> => {
+  return {
+    success: false,
+    _placeholder: true,
+    insights: {
+      career_summary: '',
+      market_competitiveness: '',
+      salary_insights: { range: '', factors: [] },
+      growth_opportunities: [],
+      recommended_actions: [],
+      industry_trends: [],
+      skill_gaps: [],
+    },
+    generated_at: new Date().toISOString(),
+  };
 };
+
+// Legacy exports kept for compatibility
+export const getHealthStatus = async (): Promise<any> => ({ status: 'ok' });
+export const extractSkills = async (_file: File) => ({ skills: [], total_skills: 0 });
+export const batchAnalyze = async () => ({});

@@ -9,7 +9,7 @@ import { LanguageContext, useTranslation } from '@/i18n';
 import FooterComponent from "@/components/ui/layouts/utils/Footer";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { login, register, resendVerificationEmail, forgotPassword, resetPassword, verifyResetToken } from '@/services/auth/auth_service';
+import { login, register, logout } from '@/services/auth/auth_service';
 import type { LoginCredentials } from "@/models/AuthModels";
 import { useAuth } from "@/contexts/AuthContext";
 import ForgotPassword from "./ForgotPassword";
@@ -207,13 +207,8 @@ export default function ConnexionPage() {
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleResendVerification = async (email: string) => {
-        try {
-            await resendVerificationEmail(email);
-            setBackendError('Verification email sent! Please check your inbox.');
-        } catch (error) {
-            setBackendError('Failed to resend verification email. Please try again.');
-        }
+    const handleResendVerification = async (_email: string) => {
+        setBackendError('Email verification is not available yet.');
     };
 
     const handleLogin = async (e: React.FormEvent) => {
@@ -230,17 +225,17 @@ export default function ConnexionPage() {
                 const response = await login(credentials);
                 LoginUser(response.user);
                 switch (response.user.role) {
-                    case "jobseeker":
+                    case "JOB_SEEKER":
                         navigate("/dashboard");
                         break;
-                    case "admin":
+                    case "ADMIN":
                         navigate("/admin");
                         break;
-                    case "recruiter":
+                    case "RECRUITER":
                         navigate("/recruiter");
                         break;
                     default:
-                        navigate("/");
+                        navigate("/dashboard");
                 }
             } catch (error: any) {
                 console.error('Login error:', error);
@@ -301,7 +296,8 @@ export default function ConnexionPage() {
                     }
                 }
                 const response = await register(userRegister);
-                console.log('Registration successful:', response);
+                LoginUser(response.user);
+                navigate("/dashboard");
 
             } catch (error: any) {
                 console.error('Registration error:', error);
@@ -433,7 +429,7 @@ export default function ConnexionPage() {
                         >
                             <button
                                 onClick={showOnboardingSteps}
-                                className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-orange-400 to-blue-600 hover:from-orange-500 hover:to-blue-700 text-white font-semibold rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 group">
+                                className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-sky-500 to-amber-400 hover:from-sky-600 hover:to-amber-500 text-white font-semibold rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 group">
                                 <PlayCircle className="w-5 h-5 group-hover:scale-110 transition-transform" />
                                 <span>{t('auth.discoverFeatures')}</span>
                                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -596,10 +592,10 @@ export default function ConnexionPage() {
                                                             setSelectedRole('jobseeker'); setErrors({});
                                                             setBackendError('');
                                                         }}
-                                                        className="role-btn jobseeker-btn p-4 border-2 rounded-2xl transition-all duration-300 text-left hover:scale-105 border-orange-200 hover:border-orange-400 hover:bg-orange-50 dark:border-orange-600 dark:hover:border-orange-400 dark:hover:bg-orange-900/20"
+                                                        className="role-btn jobseeker-btn p-4 border-2 rounded-2xl transition-all duration-300 text-left hover:scale-105"
                                                     >
                                                         <div className="flex items-center gap-3">
-                                                            <Search className="role-icon jobseeker-icon w-8 h-8 text-orange-600 dark:text-orange-400" />
+                                                            <Search className="role-icon jobseeker-icon w-8 h-8" />
                                                             <div className={`${isRTL ? 'text-right' : 'text-left'}`}>
                                                                 <h4 className="role-name font-semibold text-foreground">{t('roles.jobseeker')}</h4>
                                                                 <p className="role-description text-muted-foreground">{t('roles.jobseekerDesc')}</p>
@@ -608,10 +604,10 @@ export default function ConnexionPage() {
                                                     </button>
                                                     <button
                                                         onClick={() => setSelectedRole('recruiter')}
-                                                        className="role-btn recruiter-btn p-4 border-2 rounded-2xl transition-all duration-300 text-left hover:scale-105 border-blue-200 hover:border-blue-400 hover:bg-blue-50 dark:border-blue-600 dark:hover:border-blue-400 dark:hover:bg-blue-900/20"
+                                                        className="role-btn recruiter-btn p-4 border-2 rounded-2xl transition-all duration-300 text-left hover:scale-105"
                                                     >
                                                         <div className="flex items-center gap-3">
-                                                            <Building className="role-icon recruiter-icon w-8 h-8 text-blue-600 dark:text-blue-400" />
+                                                            <Building className="role-icon recruiter-icon w-8 h-8" />
                                                             <div className={`${isRTL ? 'text-right' : 'text-left'}`}>
                                                                 <h4 className="role-name font-semibold text-foreground">{t('roles.recruiter')}</h4>
                                                                 <p className="role-description text-muted-foreground">{t('roles.recruiterDesc')}</p>

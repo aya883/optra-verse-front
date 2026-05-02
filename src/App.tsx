@@ -177,7 +177,7 @@ function AppContent() {
               <Route path="/register" element={<ConnexionPage />} />
             </Route>
 
-            <Route element={<ProtectedRoute allowedRoles={["jobseeker"]} />}>
+            <Route element={<ProtectedRoute allowedRoles={["JOB_SEEKER"]} />}>
               <Route path="/interviewsDashboard" element={<InterviewsDashboard />} />
               <Route path="/Session" element={<Session />} />
               <Route path="/session-setup" element={<SessionSetup />} />

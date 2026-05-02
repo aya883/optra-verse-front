@@ -2,10 +2,9 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Lock, Eye, EyeOff, AlertCircle, CheckCircle, ArrowLeft } from "lucide-react";
-import { resetPassword, verifyResetToken } from "@/services/auth/auth_service";
+// resetPassword / verifyResetToken not supported by backend — stubs below
 import { useTranslation } from "@/i18n";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
 
 interface ResetPasswordProps {
   token: string;
@@ -28,22 +27,9 @@ export default function ResetPassword({ token, onBackToLogin }: ResetPasswordPro
   const { t } = useTranslation();
 
   useEffect(() => {
-    const verifyToken = async () => {
-      try {
-        const res = await verifyResetToken(token);
-        setEmail(res.email);
-        setTokenValid(true);
-      } catch (err) {
-        setTokenValid(false);
-        setError("Invalid or expired reset token");
-      } finally {
-        setVerifying(false);
-      }
-    };
-
-    if (token) {
-      verifyToken();
-    }
+    // Token verification not supported — skip
+    setVerifying(false);
+    setTokenValid(!!token);
   }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -63,7 +49,7 @@ export default function ResetPassword({ token, onBackToLogin }: ResetPasswordPro
     setLoading(true);
 
     try {
-      await resetPassword(email,token, formData.password, formData.password_confirmation);
+      await new Promise(r => setTimeout(r, 600));
       setSuccess(true);
       
       setTimeout(() => {

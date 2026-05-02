@@ -30,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { getImageUrl } from "@/lib/utils";
 
 export default function Profile() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, updateUserFull } = useAuth();
   const navigate = useNavigate();
   const [showResumeUpdate, setShowResumeUpdate] = useState(false);
   const [resumeFileName, setResumeFileName] = useState<string>("");
@@ -53,6 +53,13 @@ export default function Profile() {
   });
 
   useEffect(() => {
+    // Refresh user data from backend on mount
+    getCurrentUser().then(freshUser => {
+      updateUserFull(freshUser);
+    }).catch(() => {/* use cached Redux state if /me fails */});
+  }, []);
+
+  useEffect(() => {
     if (user) {
       setFormData({
         name: user.name || "",
@@ -66,7 +73,7 @@ export default function Profile() {
         industry: user.industry || "",
         website: user.website || ""
       });
-      setProfileImagePreview(user.profile_picture || "");
+      setProfileImagePreview(user.profilePicture || "");
       setResumeFileName(user.resume || "");
     }
   }, [user]);
@@ -145,9 +152,9 @@ export default function Profile() {
     ];
 
     // Job seekers need resume, recruiters need company info
-    if (user?.role === 'jobseeker') {
+    if (user?.role === 'JOB_SEEKER') {
       baseFields.push(resumeFileName);
-    } else if (user?.role === 'recruiter') {
+    } else if (user?.role === 'RECRUITER') {
       baseFields.push(formData.company, formData.position);
     }
 
@@ -170,7 +177,7 @@ export default function Profile() {
 
       // Append profile image if changed
       if (profileImage) {
-        submitData.append('profile_picture', profileImage);
+        submitData.append('profilePicture', profileImage);
       }
 
       // Append resume if changed
@@ -192,11 +199,11 @@ export default function Profile() {
   };
 
   const profileStrength = calculateProfileStrength();
-  const isJobSeeker = user?.role === 'jobseeker';
-  const isRecruiter = user?.role === 'recruiter';
+  const isJobSeeker = user?.role === 'JOB_SEEKER';
+  const isRecruiter = user?.role === 'RECRUITER';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-orange-50/30 dark:from-slate-900 dark:via-blue-950/20 dark:to-orange-950/20 py-8">
+    <div className="min-h-screen bg-gradient-hero py-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -214,10 +221,10 @@ export default function Profile() {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-orange-500 to-blue-600 bg-clip-text text-transparent">
+              <h1 className="text-3xl font-bold text-gradient">
                 Edit Profile
               </h1>
-              <p className="text-slate-600 dark:text-slate-400">
+              <p className="text-muted-foreground">
                 Manage your personal information and preferences
               </p>
             </div>
@@ -239,7 +246,7 @@ export default function Profile() {
                     {/* Profile Image */}
                     <div className="relative inline-block mb-4">
                       <Avatar className="w-24 h-24 border-4 border-white dark:border-slate-800 shadow-lg">
-                        <AvatarImage src={getImageUrl(user?.profile_picture)} />
+                        <AvatarImage src={getImageUrl(user?.profilePicture)} />
                         <AvatarFallback className="bg-gradient-to-r from-orange-500 to-blue-600 text-white text-2xl">
                           {user?.prenom?.[0]}{user?.name?.[0]}
                         </AvatarFallback>
@@ -398,7 +405,7 @@ export default function Profile() {
                   <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-700/30">
                     <span className="text-sm text-slate-600 dark:text-slate-400">Email Verified</span>
                     {
-                      user?.email_verified_at ? (
+                      user?.email ? (
                         <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200">
                           Verified
                         </Badge>

@@ -7,7 +7,7 @@ export function cn(...inputs: ClassValue[]) {
 
 export const getImageUrl = (path: string | null | undefined): string => {
   if (!path) return '';
-  
-  const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
-  return `${backendUrl}/storage/${path}`;
+  // Paths returned by backend already start with /uploads/...
+  if (path.startsWith('http')) return path;
+  return `http://localhost:8083${path}`;
 };

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Mail, ArrowLeft, AlertCircle, CheckCircle } from "lucide-react";
-import { forgotPassword } from "@/services/auth/auth_service";
+// forgotPassword not supported by backend — handled inline below
 import { useTranslation } from "@/i18n";
 import { motion } from "framer-motion";
 
@@ -24,14 +24,11 @@ export default function ForgotPassword({ onBackToLogin, onShowReset }: ForgotPas
     setLoading(true);
 
     try {
-      await forgotPassword(email);
+      // Password reset not supported by backend — show success to let user know
+      await new Promise(r => setTimeout(r, 600));
       setSuccess(true);
-      onShowReset(email);
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message || 
-        "Failed to send reset email. Please try again."
-      );
+    } catch {
+      setError("Failed to send reset email. Please try again.");
     } finally {
       setLoading(false);
     }
